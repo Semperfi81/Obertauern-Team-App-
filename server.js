@@ -2,6 +2,14 @@ const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+// Versions-Kennung der Oberfläche: ändert sich bei jedem Update -> App zeigt „Neue Version“ an
+const APP_VERSION = (() => {
+  try {
+    const h = crypto.createHash("sha1");
+    for (const f of ["index.html", "i18n.js"]) h.update(fs.readFileSync(require("path").join(__dirname, "public", f)));
+    return h.digest("hex").slice(0, 10);
+  } catch (e) { return String(Date.now()); }
+})();
 let webpush = null;
 try { webpush = require("web-push"); } catch (e) { console.warn("web-push nicht installiert – keine Push-Benachrichtigungen."); }
 
@@ -289,7 +297,7 @@ function runningEntry(employeeId) {
 // ---------------------------------------------------------------------------
 app.get("/api/state", (req, res) => {
   const { admin, employee } = getAuth(req);
-  const base = { locations: LOCS(), areas: AREAS(), lunch: data.settings.lunch, clockout: data.settings.clockout, dienst: data.settings.dienst, today: localDate(), adminCount: data.admins.length };
+  const base = { locations: LOCS(), areas: AREAS(), lunch: data.settings.lunch, clockout: data.settings.clockout, dienst: data.settings.dienst, today: localDate(), adminCount: data.admins.length, appVersion: APP_VERSION };
   if (!admin && !employee) {
     // Nicht angemeldet: nur Namen für die Login-Auswahl
     return res.json({
