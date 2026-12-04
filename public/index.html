@@ -375,6 +375,7 @@ const HELP = [
   "items": [
    "🔔 Benachrichtigungen aktivieren, damit du Nachrichten, Dienste und Erinnerungen bekommst.",
    "☰ Oben rechts im Menü: Telefonbuch, Anleitung, Ideen, Sprache, PIN ändern und Abmelden.",
+   "🔄 Gibt es ein Update, erscheint oben ein grüner Balken „Jetzt aktualisieren“ – antippen, fertig. Neu installieren ist nie nötig. Auch im ☰ Menü: „App aktualisieren“.",
    "📞 Telefonbuch (im ☰ Menü): Filialen, Mitarbeiter, Hotels, Skischulen und Lieferanten – Nummer antippen zum Anrufen.",
    "Deine eigene Nummer und E-Mail trägst du im Telefonbuch unter „+ Meine Nummer eintragen“ ein und kannst sie jederzeit ändern.",
    "Am Handy: im Browser „Zum Startbildschirm hinzufügen“ – dann ist die App wie ein normales Symbol da.",
@@ -676,6 +677,8 @@ function App() {
   const ctx = { S, me, isAdmin, token, act, empAct, setError, activeEmployees, openAdmins: () => setAuthView("manage") };
   const displayName = isAdmin ? S.adminName : (S.me || {}).name;
   const unread = chatUnread(S);
+  if (S.appVersion && !BOOT_VERSION) BOOT_VERSION = S.appVersion;
+  const newVersion = !!(S.appVersion && BOOT_VERSION && S.appVersion !== BOOT_VERSION);
   const newIdeas = isAdmin ? (S.ideas || []).filter((i) => i.status === "neu").length : 0;
 
   return (
@@ -696,6 +699,11 @@ function App() {
           </button>
         </header>
 
+        {newVersion && (
+          <button onClick={updateApp} className="w-full mb-3 px-4 py-3 rounded-xl text-sm font-semibold flex items-center justify-between gap-2" style={{ background: COLORS.accent2, color: "#111" }}>
+            <span>✨ <span>Neue Version der App verfügbar</span></span><span className="px-3 py-1.5 rounded-lg" style={{ background: "#111", color: "#fff" }}>🔄 <span>Jetzt aktualisieren</span></span>
+          </button>
+        )}
         {offline && (
           <div className="mb-3 px-3 py-2 rounded-lg text-xs" style={{ background: COLORS.warn + "22", border: `1px solid ${COLORS.warn}`, color: COLORS.warn }}>
             Keine Verbindung zum Server – Anzeige ist evtl. nicht aktuell.
@@ -758,6 +766,16 @@ function App() {
 }
 
 // Sprachauswahl (Flaggen). compact = nur aktuelle Flagge mit Aufklapp-Menü
+// App auf die neueste Version bringen, ohne sie neu zu installieren
+async function updateApp() {
+  try {
+    if ("serviceWorker" in navigator) { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); }
+    if (window.caches) { const keys = await caches.keys(); await Promise.all(keys.map((k) => caches.delete(k))); }
+  } catch (e) {}
+  location.reload();
+}
+let BOOT_VERSION = null; // Version beim Öffnen der App
+
 // Ein Menü statt vieler Knöpfe in der Kopfzeile
 function MenuSheet({ isAdmin, name, newIdeas, go, logout, onClose }) {
   const [lang, setLang] = useState(false);
@@ -783,6 +801,7 @@ function MenuSheet({ isAdmin, name, newIdeas, go, logout, onClose }) {
         <Item icon={<span translate="no">{cur.flag}</span>} label="Sprache" onClick={() => setLang(!lang)} />
         {lang && <div className="pt-1"><LangPicker /></div>}
         {!isAdmin && <Item icon="🔑" label="PIN ändern" onClick={() => go("pin")} />}
+        <Item icon="🔄" label="App aktualisieren" onClick={updateApp} />
         <Item icon="🚪" label="Abmelden" onClick={logout} color={COLORS.danger} />
       </div>
     </Modal>
