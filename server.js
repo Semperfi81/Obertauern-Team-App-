@@ -68,7 +68,8 @@ function emptyData() {
 // Alte Datensätze auf das neue Format bringen
 function normalize(d) {
   const base = emptyData();
-  for (const k of Object.keys(base)) if (!Array.isArray(d[k])) d[k] = base[k];
+  // Listen auffüllen; "settings" ist ein Objekt und wird weiter unten geprüft (nicht überschreiben!)
+  for (const k of Object.keys(base)) if (k !== "settings" && !Array.isArray(d[k])) d[k] = base[k];
   d.employees.forEach((e) => {
     if (e.active === undefined) e.active = true;
     if (e.weeklyHours === undefined) e.weeklyHours = null;
@@ -225,8 +226,18 @@ function getToken(req) {
   const m = (req.headers.authorization || "").match(/^Bearer (.+)$/);
   return m ? m[1] : null;
 }
+// Anbieter-Zugang (SUPPORT_PIN, optional SUPPORT_NAME): eigener Admin-Login für den Anbieter der App.
+// Zählt nicht als Admin des Betriebs – "Ersten Admin einrichten" bleibt für den Betrieb frei.
+let SUPPORT_ADMIN = null;
+function setupSupport() {
+  const pin = String(process.env.SUPPORT_PIN || "").trim();
+  if (pin.length < 4) return;
+  const salt = data.settings.supportSalt || (data.settings.supportSalt = uid());
+  SUPPORT_ADMIN = { id: "support", name: str(process.env.SUPPORT_NAME || "Anbieter", 50), salt, pinHash: hashPin(pin, salt), support: true };
+}
 function findAdminByToken(token) {
   if (!token) return null;
+  if (SUPPORT_ADMIN && data.settings.supportToken && token === data.settings.supportToken) return SUPPORT_ADMIN;
   return data.admins.find((a) => a.token === token) || null;
 }
 // Mitarbeiter-Sitzung (Login mit Name + PIN)
@@ -298,6 +309,7 @@ function runningEntry(employeeId) {
 app.get("/api/state", (req, res) => {
   const { admin, employee } = getAuth(req);
   const base = { locations: LOCS(), areas: AREAS(), lunch: data.settings.lunch, clockout: data.settings.clockout, dienst: data.settings.dienst, today: localDate(), adminCount: data.admins.length,
+    supportName: SUPPORT_ADMIN ? SUPPORT_ADMIN.name : null,
     simple: /^(1|true|ja|yes)$/i.test(process.env.SIMPLE || ""),
     samples: (STARTER || DEMO) ? (STARTER || DEMO).checklists.map((c) => ({ name: c.name, area: c.area, mode: c.mode || "daily", items: c.items })) : null,
     demo: DEMO ? { label: DEMO.label, admin: DEMO.admin.name, adminPin: DEMO.admin.pin, employeePin: DEMO.employeePin } : null };
@@ -415,6 +427,12 @@ app.post("/api/admin/login", (req, res) => {
   const { name, pin } = req.body || {};
   const key = "admin:" + str(name).toLowerCase();
   if (isLocked(key)) return res.status(429).json({ error: "Zu viele Fehlversuche. Bitte 5 Minuten warten." });
+  if (SUPPORT_ADMIN && SUPPORT_ADMIN.name.toLowerCase() === str(name).toLowerCase() && hashPin(String(pin || ""), SUPPORT_ADMIN.salt) === SUPPORT_ADMIN.pinHash) {
+    failed.delete(key);
+    data.settings.supportToken = uid() + uid();
+    persist();
+    return res.json({ token: data.settings.supportToken, name: SUPPORT_ADMIN.name });
+  }
   const admin = data.admins.find((a) => a.name.toLowerCase() === str(name).toLowerCase());
   if (!admin || hashPin(String(pin || ""), admin.salt) !== admin.pinHash) { noteFail(key); return res.status(401).json({ error: "Name oder PIN falsch." }); }
   failed.delete(key);
@@ -423,7 +441,8 @@ app.post("/api/admin/login", (req, res) => {
   res.json({ token: admin.token, name: admin.name });
 });
 
-app.get("/api/admin/list", requireAdmin, (req, res) => res.json({ admins: data.admins.map(publicAdmin) }));
+const adminList = () => [...data.admins.map(publicAdmin), ...(SUPPORT_ADMIN ? [{ id: "support", name: SUPPORT_ADMIN.name + " (Anbieter-Zugang)", support: true }] : [])];
+app.get("/api/admin/list", requireAdmin, (req, res) => res.json({ admins: adminList() }));
 
 app.post("/api/admin/add", requireAdmin, (req, res) => {
   const { name, pin } = req.body || {};
@@ -433,14 +452,15 @@ app.post("/api/admin/add", requireAdmin, (req, res) => {
   const salt = uid();
   data.admins.push({ id: uid(), name: str(name, 50), salt, pinHash: hashPin(String(pin), salt), token: uid() + uid() });
   persist();
-  res.json({ admins: data.admins.map(publicAdmin) });
+  res.json({ admins: adminList() });
 });
 
 app.delete("/api/admin/:id", requireAdmin, (req, res) => {
+  if (req.params.id === "support") return res.status(400).json({ error: "Der Anbieter-Zugang wird beim Anbieter verwaltet." });
   if (data.admins.length <= 1) return res.status(400).json({ error: "Der letzte Admin kann nicht entfernt werden." });
   data.admins = data.admins.filter((a) => a.id !== req.params.id);
   persist();
-  res.json({ admins: data.admins.map(publicAdmin) });
+  res.json({ admins: adminList() });
 });
 
 // ---------------------------------------------------------------------------
@@ -1618,6 +1638,7 @@ const PORT = process.env.PORT || 3000;
 loadData()
   .then(async (d) => {
     data = d;
+    setupSupport();
     if (STARTER && !DEMO && !data.settings.starterDone) {
       if (!data.checklistTemplates.length) STARTER.checklists.forEach((c) => data.checklistTemplates.push({ id: uid(), name: c.name, items: c.items.slice(), area: c.area, location: null, mode: c.mode || "daily", cycle: 1 }));
       data.settings.starterDone = true;

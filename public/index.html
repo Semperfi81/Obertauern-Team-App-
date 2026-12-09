@@ -453,7 +453,7 @@ function App() {
   if (!role) {
     return (
       <>
-        <LoginScreen S={S} offline={offline} onDone={loginDone} openAdmin={() => setAuthView(S.adminCount === 0 ? "setup" : "login")} />
+        <LoginScreen S={S} offline={offline} onDone={loginDone} openAdmin={() => setAuthView(S.adminCount === 0 ? "setup" : "login")} openLogin={() => setAuthView("login")} />
         {(authView === "setup" || authView === "login") && <AuthModal mode={authView} onDone={loginDone} onClose={() => setAuthView(null)} />}
       </>
     );
@@ -596,7 +596,7 @@ function DemoBanner({ demo, login }) {
   );
 }
 
-function LoginScreen({ S, offline, onDone, openAdmin }) {
+function LoginScreen({ S, offline, onDone, openAdmin, openLogin }) {
   const [empId, setEmpId] = useState(() => store.get(LAST_EMP_KEY) || "");
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
@@ -672,6 +672,9 @@ function LoginScreen({ S, offline, onDone, openAdmin }) {
         <button onClick={openAdmin} className="w-full text-center text-xs mt-4 underline" style={{ color: S.adminCount === 0 ? COLORS.accent : COLORS.textDim }}>
           {S.adminCount === 0 ? "Ersten Admin einrichten" : "🔒 Als Admin anmelden"}
         </button>
+        {S.adminCount === 0 && S.supportName && openLogin && (
+          <button onClick={openLogin} className="w-full text-center text-[11px] mt-3 underline" style={{ color: COLORS.textDim }}>🛠 Anbieter-Login</button>
+        )}
       </div>
     </div>
   );
@@ -753,7 +756,8 @@ function AdminManageModal({ token, onClose }) {
         {list.map((a) => (
           <div key={a.id} className="flex items-center justify-between text-sm px-2.5 py-1.5 rounded-lg" style={{ background: COLORS.bg }}>
             <span>{a.name}</span>
-            {list.length > 1 && <button onClick={() => remove(a.id)} style={{ color: COLORS.danger }}>🗑</button>}
+            {a.support ? <span className="text-[11px]" style={{ color: COLORS.textDim }}>für Support</span>
+              : list.filter((x) => !x.support).length > 1 && <button onClick={() => remove(a.id)} style={{ color: COLORS.danger }}>🗑</button>}
           </div>
         ))}
       </div>
