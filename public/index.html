@@ -18,6 +18,8 @@
 <script src="https://cdn.tailwindcss.com/3.4.1"></script>
 <script src="/i18n.js"></script>
 <style>
+  html.simple-mode { font-size: 18px; }
+  html.simple-mode nav button { padding-top: 10px; padding-bottom: 10px; }
   html, body { margin:0; padding:0; background:#15171C; }
   * { box-sizing: border-box; }
   body { padding-bottom: env(safe-area-inset-bottom); }
@@ -370,6 +372,7 @@ function App() {
   const [authView, setAuthView] = useState(null);
 
   LUNCH_CFG = S.lunch || null;
+  useEffect(() => { document.documentElement.classList.toggle("simple-mode", !!S.simple); }, [S.simple]);
   const role = S.role;
   const isAdmin = role === "admin";
   const me = S.me ? S.me.id : null;
@@ -474,13 +477,13 @@ function App() {
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <button onClick={() => setShowHelp(true)} title="Hilfe" aria-label="Hilfe" className="w-8 h-8 rounded-full text-sm font-bold" style={{ background: "#2E86AB", color: "#FFFFFF" }}>i</button>
-            <LangPicker compact />
+            {!S.simple && <LangPicker compact />}
             {!isAdmin && (
               <button onClick={() => setAuthView("pin")} title="PIN ändern" className="px-2.5 py-1.5 rounded-full text-xs" style={{ border: `1px solid ${COLORS.panelBorder}`, color: COLORS.textDim }}>🔑</button>
             )}
             <button onClick={logout} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium"
               style={{ background: (isAdmin ? COLORS.accent : COLORS.accent2) + "22", border: `1px solid ${isAdmin ? COLORS.accent : COLORS.accent2}`, color: isAdmin ? COLORS.accent : COLORS.accent2 }}>
-              {isAdmin ? "🔓" : "👤"} {displayName}<span className="hidden sm:inline"> · Abmelden</span>
+              {isAdmin ? "🔓" : "👤"} {S.simple ? String(displayName || "").split(" ")[0] : displayName}<span className="hidden sm:inline"> · Abmelden</span>
             </button>
           </div>
         </header>
@@ -787,7 +790,7 @@ function ZeitTab({ S, me, isAdmin, empAct, activeEmployees }) {
   return (
     <div>
       <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
-        <Segmented value={view} onChange={setView} options={[{ id: "tag", label: "🗓 Heute" }, { id: "woche", label: "📆 Woche" }]} />
+        {!S.simple && <Segmented value={view} onChange={setView} options={[{ id: "tag", label: "🗓 Heute" }, { id: "woche", label: "📆 Woche" }]} />}
         {view === "woche" && <WeekNav monday={monday} setMonday={setMonday} />}
       </div>
 
@@ -800,7 +803,7 @@ function ZeitTab({ S, me, isAdmin, empAct, activeEmployees }) {
 
       {sorted.length === 0 && <Empty>{isAdmin ? "Noch keine Mitarbeiter angelegt." : "Dein Konto ist nicht aktiv."}</Empty>}
 
-      {isAdmin && view === "tag" && S.myAuthorId && (
+      {isAdmin && view === "tag" && S.myAuthorId && !S.simple && (
         <div className="mb-4">
           <h3 className="text-xs uppercase tracking-wider mb-2 flex items-center gap-2" style={{ color: COLORS.accent }}>🔒 Meine Admin-Zeit <span className="normal-case tracking-normal" style={{ color: COLORS.textDim }}>· nur für Admins sichtbar, getrennt ausgewertet</span></h3>
           <div className="grid sm:grid-cols-2 gap-3">
@@ -814,7 +817,7 @@ function ZeitTab({ S, me, isAdmin, empAct, activeEmployees }) {
       {view === "tag" ? (
         <div className="grid sm:grid-cols-2 gap-3">
           {sorted.map((emp) => <ClockCard key={emp.id} emp={emp} S={S} isMe={!isAdmin} empAct={empAct} today={today} />)}
-          {!isAdmin && me && <MyMonthPanel S={S} me={me} />}
+          {!isAdmin && me && !S.simple && <MyMonthPanel S={S} me={me} />}
         </div>
       ) : (
         <div className="space-y-3">
@@ -1335,8 +1338,10 @@ function DienstImportModal({ S, act, monday, onClose, onDone }) {
 }
 
 function SchichtTab({ S, me, isAdmin, act, activeEmployees }) {
-  const [view, setViewState] = useState(() => store.get("team-app-shiftview") || "plan");
+  const [viewState, setViewState] = useState(() => store.get("team-app-shiftview") || (S.simple ? "tag" : "plan"));
   const setView = (v) => { setViewState(v); store.set("team-app-shiftview", v); };
+  // Einfach-Modus: Tagesansicht nach Abteilungen; Wochenraster nur für Admins
+  const view = S.simple ? (isAdmin && viewState === "plan" ? "plan" : "tag") : viewState === "tag" ? "plan" : viewState;
   const [importOpen, setImportOpen] = useState(false);
   const [monday, setMonday] = useState(mondayOf(todayISO()));
   const [onlyMine, setOnlyMine] = useState(false);
@@ -1361,15 +1366,17 @@ function SchichtTab({ S, me, isAdmin, act, activeEmployees }) {
       <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
         <WeekNav monday={monday} setMonday={setMonday} />
         <div className="flex gap-2 flex-wrap">
-          <Segmented value={view} onChange={setView} options={[{ id: "plan", label: "🗓 Dienstplan" }, { id: "liste", label: "📋 Details" }]} />
+          {!S.simple && <Segmented value={view} onChange={setView} options={[{ id: "plan", label: "🗓 Dienstplan" }, { id: "liste", label: "📋 Details" }]} />}
+          {S.simple && isAdmin && <Segmented value={view} onChange={setView} options={[{ id: "tag", label: "📅 Tag" }, { id: "plan", label: "✎ Woche bearbeiten" }]} />}
           {me && view === "liste" && <Btn kind="ghost" onClick={() => setOnlyMine(!onlyMine)} className="text-xs">{onlyMine ? "Alle zeigen" : "Nur meine"}</Btn>}
-          {isAdmin && <Btn kind="ghost" onClick={() => setImportOpen(true)} className="text-xs">📥 Aus Excel</Btn>}
+          {isAdmin && !S.simple && <Btn kind="ghost" onClick={() => setImportOpen(true)} className="text-xs">📥 Aus Excel</Btn>}
           {isAdmin && <Btn kind="ghost" onClick={copyWeek} className="text-xs">⧉ Woche kopieren</Btn>}
         </div>
       </div>
 
       <AbsencePanel S={S} me={me} isAdmin={isAdmin} act={act} setModal={setAbsModal} />
 
+      {view === "tag" && <DayByDept S={S} me={me} isAdmin={isAdmin} days={days} empName={empName} onEdit={setEdit} />}
       {view === "plan" && <DienstplanGrid S={S} me={me} isAdmin={isAdmin} act={act} days={days} activeEmployees={activeEmployees} />}
       {importOpen && <DienstImportModal S={S} act={act} monday={monday} onClose={() => setImportOpen(false)} onDone={(m) => { setImportOpen(false); setMonday(m); setView("plan"); }} />}
 
@@ -1404,7 +1411,7 @@ function SchichtTab({ S, me, isAdmin, act, activeEmployees }) {
         })}
       </div>}
 
-      {totals.length > 0 && (
+      {totals.length > 0 && !S.simple && (
         <Panel className="mt-4">
           <h4 className="text-sm font-medium mb-2">Geplante Stunden diese Woche</h4>
           <div className="flex flex-wrap gap-2">
@@ -1536,12 +1543,90 @@ function AbsencePanel({ S, me, isAdmin, act, setModal }) {
   );
 }
 
+// Einfach-Modus: ein Tag, nach Abteilungen geordnet, große Tagesknöpfe
+const DEPT_COLORS = ["#4C9BE8", "#E8A33D", "#4DB89A", "#D96C8A", "#9B7FE0", "#8DA34A", "#E07B4C"];
+function DayByDept({ S, me, isAdmin, days, empName, onEdit }) {
+  const today = todayISO();
+  const [day, setDay] = useState(days.includes(today) ? today : days[0]);
+  useEffect(() => { if (!days.includes(day)) setDay(days.includes(today) ? today : days[0]); }, [days.join()]);
+  const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  const wd = (d) => WD[new Date(d + "T12:00:00").getDay()];
+  const color = (l) => { const i = S.locations.indexOf(l); return i < 0 ? COLORS.textDim : DEPT_COLORS[i % DEPT_COLORS.length]; };
+  const shifts = S.shifts.filter((s) => s.date === day).sort((a, b) => a.start.localeCompare(b.start));
+  const absent = (S.absences || []).filter((a) => absCovers(a, day) && a.status !== "abgelehnt");
+  const absentIds = new Set(absent.map((a) => a.employeeId));
+  const groups = [...S.locations, ""].map((loc) => ({ loc, list: shifts.filter((s) => (s.location || "") === loc && !absentIds.has(s.employeeId)) }))
+    .filter((g) => g.list.length || (isAdmin && g.loc));
+  const mine = shifts.find((s) => s.employeeId === me);
+  return (
+    <div>
+      <div className="grid grid-cols-7 gap-1.5 mb-4">
+        {days.map((d) => {
+          const sel = d === day;
+          return (
+            <button key={d} onClick={() => setDay(d)} className="rounded-xl py-2.5 text-center"
+              style={{ background: sel ? COLORS.accent : COLORS.panel, color: sel ? "#1A1A1A" : COLORS.text, border: `2px solid ${d === today && !sel ? COLORS.accent : sel ? COLORS.accent : COLORS.panelBorder}` }}>
+              <div className="text-sm font-bold">{wd(d)}</div>
+              <div className="text-xs" style={{ opacity: 0.8 }}>{d.slice(8, 10)}.{d.slice(5, 7)}.</div>
+            </button>
+          );
+        })}
+      </div>
+
+      {me && (
+        <Panel className="mb-4" style={{ borderColor: mine ? color(mine.location) : COLORS.panelBorder, borderWidth: 2 }}>
+          <div className="text-xs uppercase tracking-wide mb-1" style={{ color: COLORS.textDim }}>Mein Dienst · {fmtDateShort(day)}</div>
+          {mine ? (
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-2xl font-bold tabular-nums">{mine.start} – {mine.end}</div>
+              <span className="px-3 py-1.5 rounded-full text-sm font-semibold" style={{ background: color(mine.location) + "33", color: color(mine.location) }}>{mine.location || "–"}</span>
+            </div>
+          ) : absentIds.has(me) ? <div className="text-lg font-semibold">Abwesend</div> : <div className="text-lg font-semibold" style={{ color: COLORS.accent2 }}>Frei 🙂</div>}
+        </Panel>
+      )}
+
+      <div className="space-y-3">
+        {groups.map(({ loc, list }) => (
+          <div key={loc || "_"} className="rounded-2xl overflow-hidden" style={{ border: `2px solid ${color(loc)}55`, background: COLORS.panel }}>
+            <div className="flex items-center justify-between px-4 py-2.5" style={{ background: color(loc) + "26" }}>
+              <div className="font-bold text-base" style={{ color: color(loc) }}>{loc || "Ohne Abteilung"}</div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold" style={{ color: color(loc) }}>{list.length} 👤</span>
+                {isAdmin && loc && <button onClick={() => onEdit({ date: day, location: loc, dienst: S.dienst })} aria-label="Schicht hinzufügen" className="w-9 h-9 rounded-full text-xl font-bold" style={{ background: color(loc), color: "#fff" }}>+</button>}
+              </div>
+            </div>
+            {list.length === 0 ? (
+              <div className="px-4 py-3 text-sm" style={{ color: COLORS.textDim }}>Niemand eingeteilt</div>
+            ) : list.map((s) => (
+              <button key={s.id} onClick={() => isAdmin && onEdit({ shift: s })} className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left"
+                style={{ borderTop: `1px solid ${COLORS.panelBorder}`, cursor: isAdmin ? "pointer" : "default", background: s.employeeId === me ? COLORS.accent2 + "1a" : "transparent" }}>
+                <span className="font-semibold">{empName(s.employeeId)}{s.employeeId === me ? " (ich)" : ""}</span>
+                <span className="tabular-nums font-semibold" style={{ color: COLORS.textDim }}>{s.start} – {s.end}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+        {absent.length > 0 && (
+          <div className="rounded-2xl px-4 py-3" style={{ border: `2px solid ${COLORS.panelBorder}`, background: COLORS.panel }}>
+            <div className="font-bold text-base mb-1.5" style={{ color: COLORS.textDim }}>Abwesend</div>
+            {absent.map((a) => (
+              <div key={a.id} className="py-1 font-semibold">{isAdmin || a.employeeId === me ? ABS[a.type].icon : "🚫"} {empName(a.employeeId)}
+                <span className="font-normal text-sm" style={{ color: COLORS.textDim }}> · {isAdmin || a.employeeId === me ? ABS[a.type].label : "abwesend"}{a.status === "offen" ? " (beantragt)" : ""}</span></div>
+            ))}
+          </div>
+        )}
+        {groups.length === 0 && absent.length === 0 && <Empty>Für diesen Tag ist noch nichts eingeteilt.</Empty>}
+      </div>
+    </div>
+  );
+}
+
 function ShiftModal({ S, act, init, onClose, activeEmployees }) {
   const s = init.shift;
   const [f, setF] = useState({
     employeeId: s ? s.employeeId : (activeEmployees[0] || {}).id || "",
-    date: s ? s.date : init.date, start: s ? s.start : "09:00", end: s ? s.end : "17:00",
-    location: s ? s.location || "" : "", note: s ? s.note || "" : "",
+    date: s ? s.date : init.date, start: s ? s.start : ((init.dienst || {}).start || "09:00"), end: s ? s.end : ((init.dienst || {}).end || "17:00"),
+    location: s ? s.location || "" : init.location || "", note: s ? s.note || "" : "",
   });
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v && v.target ? v.target.value : v }));
   async function save() {
@@ -1600,7 +1685,7 @@ function AufgabenTab(props) {
   const upcoming = (props.S.reminders || []).filter((r) => r.active && isMyReminder(props.S, r)).length;
   return (
     <div>
-      <div className="mb-4 overflow-x-auto"><Segmented value={view} onChange={setView} options={[{ id: "board", label: "📋 Board" }, { id: "todos", label: "✅ To-Dos" }, { id: "reminders", label: `⏰ Erinnerungen${upcoming ? " (" + upcoming + ")" : ""}` }, { id: "ideas", label: `💡 Ideen${newIdeas ? " (" + newIdeas + ")" : ""}` }]} /></div>
+      {!props.S.simple && <div className="mb-4 overflow-x-auto"><Segmented value={view} onChange={setView} options={[{ id: "board", label: "📋 Board" }, { id: "todos", label: "✅ To-Dos" }, { id: "reminders", label: `⏰ Erinnerungen${upcoming ? " (" + upcoming + ")" : ""}` }, { id: "ideas", label: `💡 Ideen${newIdeas ? " (" + newIdeas + ")" : ""}` }]} /></div>}
       {view === "board" && <BoardView {...props} />}
       {view === "todos" && <TodosView {...props} />}
       {view === "reminders" && <RemindersView {...props} />}
@@ -2135,7 +2220,7 @@ function AdminTab(props) {
   const [view, setView] = useState("monat");
   return (
     <div>
-      <div className="mb-4 overflow-x-auto"><Segmented value={view} onChange={setView} options={[{ id: "monat", label: "📊 Stunden" }, { id: "eintraege", label: "✎ Einträge" }, { id: "adminzeit", label: "🔒 Admin-Zeiten" }, { id: "team", label: "👥 Team" }, { id: "settings", label: "⚙️ Einstellungen" }]} /></div>
+      <div className="mb-4 overflow-x-auto"><Segmented value={view} onChange={setView} options={[{ id: "monat", label: "📊 Stunden" }, { id: "eintraege", label: "✎ Einträge" }, ...(props.S.simple ? [] : [{ id: "adminzeit", label: "🔒 Admin-Zeiten" }]), { id: "team", label: "👥 Team" }, { id: "settings", label: "⚙️ Einstellungen" }]} /></div>
       {view === "monat" && <MonthView {...props} mode="staff" />}
       {view === "eintraege" && <EntriesView {...props} mode="staff" />}
       {view === "adminzeit" && (

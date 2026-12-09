@@ -298,6 +298,7 @@ function runningEntry(employeeId) {
 app.get("/api/state", (req, res) => {
   const { admin, employee } = getAuth(req);
   const base = { locations: LOCS(), areas: AREAS(), lunch: data.settings.lunch, clockout: data.settings.clockout, dienst: data.settings.dienst, today: localDate(), adminCount: data.admins.length,
+    simple: /^(1|true|ja|yes)$/i.test(process.env.SIMPLE || ""),
     samples: (STARTER || DEMO) ? (STARTER || DEMO).checklists.map((c) => ({ name: c.name, area: c.area, mode: c.mode || "daily", items: c.items })) : null,
     demo: DEMO ? { label: DEMO.label, admin: DEMO.admin.name, adminPin: DEMO.admin.pin, employeePin: DEMO.employeePin } : null };
   if (!admin && !employee) {
