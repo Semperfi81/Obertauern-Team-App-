@@ -28,8 +28,11 @@ if (DEMO_KEY && !DEMO) console.warn(`DEMO_PRESET "${DEMO_KEY}" unbekannt – erl
 const CUSTOM_BRAND = !!(process.env.APP_NAME || DEMO);
 const BRAND = {
   name: process.env.APP_NAME || (DEMO ? "Team App" : "Crew Sport Gefäll"),
+  short: process.env.APP_SHORT_NAME || (process.env.APP_NAME || (DEMO ? "Team App" : "Team-App")),
   icon: (process.env.APP_ICON || (DEMO ? "teamapp" : "")).replace(/[^a-z0-9_-]/gi, ""),
 };
+// STARTER=hotel|ski: echte Installation (ohne Demo-Daten), startet aber mit passenden Checklisten
+const STARTER = PRESETS[(process.env.STARTER || "").trim().toLowerCase()] || null;
 const envList = (v) => (v || "").split(",").map((s) => s.trim()).filter(Boolean);
 const DEFAULT_LOCATIONS = DEMO ? DEMO.locations : envList(process.env.LOCATIONS).length ? envList(process.env.LOCATIONS) : CUSTOM_BRAND ? ["Betrieb"] : ["Haupt", "Grünwaldkopf"];
 const DEFAULT_AREAS = DEMO ? DEMO.areas : envList(process.env.AREAS).length ? envList(process.env.AREAS) : CUSTOM_BRAND ? ["Allgemein"] : ["Skiverleih", "Alpine Mini Market", "Allgemein"];
@@ -295,6 +298,7 @@ function runningEntry(employeeId) {
 app.get("/api/state", (req, res) => {
   const { admin, employee } = getAuth(req);
   const base = { locations: LOCS(), areas: AREAS(), lunch: data.settings.lunch, clockout: data.settings.clockout, dienst: data.settings.dienst, today: localDate(), adminCount: data.admins.length,
+    samples: (STARTER || DEMO) ? (STARTER || DEMO).checklists.map((c) => ({ name: c.name, area: c.area, mode: c.mode || "daily", items: c.items })) : null,
     demo: DEMO ? { label: DEMO.label, admin: DEMO.admin.name, adminPin: DEMO.admin.pin, employeePin: DEMO.employeePin } : null };
   if (!admin && !employee) {
     // Nicht angemeldet: nur Namen für die Login-Auswahl
@@ -1464,12 +1468,19 @@ app.delete("/api/chat/:id", requireUser, (req, res) => {
 // ---------------------------------------------------------------------------
 // Name und Logo je nach Branding in HTML, Manifest und Service Worker einsetzen
 const PUBLIC_DIR = path.join(__dirname, "public");
+const SAMPLE_HINT = (STARTER || DEMO) === PRESETS.hotel
+  ? { list: "z. B. Frühdienst Rezeption", reminder: "z. B. Sauna einschalten" }
+  : (STARTER || DEMO) === PRESETS.ski ? { list: "z. B. Skiverleih öffnen", reminder: "z. B. Skischuhtrockner ausschalten" }
+  : { list: "z. B. Öffnen am Morgen", reminder: "z. B. Kassa abschließen" };
 function branded(text) {
   if (!CUSTOM_BRAND) return text;
   let t = text.split("Crew Sport Gefäll – Team-App").join(BRAND.name)
     .split("Crew Sport Gefäll").join(BRAND.name)
+    .split("z. B. Skiverleih öffnen").join(SAMPLE_HINT.list)
+    .split("z. B. Skischuhtrockner ausschalten").join(SAMPLE_HINT.reminder)
     .split("Tippe auf ein Feld für Haupt / Grün / Frei").join("Tippe auf ein Feld für Standort / Frei")
-    .split('apple-mobile-web-app-title" content="Team-App"').join(`apple-mobile-web-app-title" content="${BRAND.name.replace(/"/g, "")}"`);
+    .split('"short_name": "Team-App"').join(`"short_name": ${JSON.stringify(BRAND.short)}`)
+    .split('apple-mobile-web-app-title" content="Team-App"').join(`apple-mobile-web-app-title" content="${BRAND.short.replace(/"/g, "")}"`);
   if (BRAND.icon) t = t.replace(/\/icon-(192|512)\.png(\?v=\d+)?/g, `/brands/${BRAND.icon}/icon-$1.png`);
   return t;
 }
@@ -1606,6 +1617,12 @@ const PORT = process.env.PORT || 3000;
 loadData()
   .then(async (d) => {
     data = d;
+    if (STARTER && !DEMO && !data.settings.starterDone) {
+      if (!data.checklistTemplates.length) STARTER.checklists.forEach((c) => data.checklistTemplates.push({ id: uid(), name: c.name, items: c.items.slice(), area: c.area, location: null, mode: c.mode || "daily", cycle: 1 }));
+      data.settings.starterDone = true;
+      await flush();
+      console.log(`Start-Checklisten (${STARTER.label}) angelegt`);
+    }
     if (DEMO) {
       if (!data.admins.length) await resetDemo("erster Start");
       setInterval(demoTick, 60000);

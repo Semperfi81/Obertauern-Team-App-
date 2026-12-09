@@ -82,7 +82,8 @@ const PRESETS = {
       { name: "Zimmer-Check nach Abreise", area: "Housekeeping", items: ["Betten frisch bezogen", "Bad gereinigt & Handtücher getauscht", "Minibar kontrolliert & nachgefüllt", "Fernbedienung & Licht getestet", "Fundsachen an Rezeption"] },
       { name: "Frühstück vorbereiten", area: "Restaurant & Bar", items: ["Kaffeemaschinen hochgefahren", "Buffet eingedeckt", "Säfte & Milch gekühlt aufgestellt", "Tische laut Belegung gedeckt"] },
       { name: "Küche schließen (HACCP)", area: "Küche", items: ["Kühlhaus-Temperatur notiert", "Lebensmittel beschriftet & abgedeckt", "Arbeitsflächen desinfiziert", "Geräte aus, Gas zu", "Müll & Altöl entsorgt"] },
-      { name: "Wellness öffnen", area: "Wellness", items: ["Saunen eingeschaltet", "Wassertemperatur & Chlorwert Pool notiert", "Handtücher & Bademäntel aufgefüllt", "Ruheraum gelüftet"] },
+      { name: "Wellness öffnen", area: "Wellness", items: ["Sauna & Dampfbad eingeschaltet", "Infrarotkabine geprüft", "Handtücher & Bademäntel aufgefüllt", "Ruheraum gelüftet & aufgeräumt"] },
+      { name: "Wellness schließen", area: "Wellness", items: ["Sauna, Dampfbad & Infrarot aus", "Liegen & Bänke gereinigt", "Gebrauchte Handtücher in die Wäsche", "Licht aus, Tür zu"] },
       { name: "Brandschutz-Rundgang (monatlich)", area: "Allgemein", mode: "once", items: ["Fluchtwege frei", "Feuerlöscher Prüfplakette ok", "Notbeleuchtung getestet", "Brandschutztüren schließen selbstständig"] },
     ],
     tasks: [
@@ -110,7 +111,7 @@ const PRESETS = {
       { who: "Martin Egger", text: "Digitale Temperaturliste fürs Kühlhaus statt Zettel?", status: "neu", reply: "" },
     ],
     reminders: [
-      { text: "Pool-Chlorwert messen & eintragen", time: "10:00", repeat: "daily", target: "all" },
+      { text: "Sauna & Dampfbad einschalten", time: "15:30", repeat: "daily", target: "all" },
     ],
   },
 };

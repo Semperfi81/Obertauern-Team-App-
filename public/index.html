@@ -2009,7 +2009,7 @@ function ChecklistenTab({ S, me, isAdmin, act, setError }) {
     await act("/checklists/check", { method: "POST", body: { templateId: tpl.id, item, date } }).catch(() => {});
   }
   async function createSamples() {
-    for (const c of SAMPLE_CHECKLISTS) { await act("/checklists/templates", { method: "POST", body: c }).catch(() => {}); }
+    for (const c of (S.samples || SAMPLE_CHECKLISTS)) { await act("/checklists/templates", { method: "POST", body: c }).catch(() => {}); }
   }
 
   const groups = {};
